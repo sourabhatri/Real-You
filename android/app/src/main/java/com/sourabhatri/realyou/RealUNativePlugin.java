@@ -19,11 +19,14 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
 
+import androidx.activity.result.ActivityResult;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
@@ -102,9 +105,46 @@ public class RealUNativePlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("saved", true);
             result.put("path", path);
+            result.put("fallback", false);
             call.resolve(result);
         } catch (Exception error) {
-            call.reject("Could not save the backup to Downloads.", error);
+            try {
+                call.getData().put("downloadsWriteError", error.getMessage());
+                Intent createDocument = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                createDocument.addCategory(Intent.CATEGORY_OPENABLE);
+                createDocument.setType(mimeType);
+                createDocument.putExtra(Intent.EXTRA_TITLE, filename);
+                startActivityForResult(call, createDocument, "saveDownloadFallbackCallback");
+            } catch (Exception fallbackError) {
+                call.reject(
+                    "Downloads save failed: " + error.getMessage() + ". Android save picker failed: " + fallbackError.getMessage(),
+                    fallbackError
+                );
+            }
+        }
+    }
+
+    @ActivityCallback
+    private void saveDownloadFallbackCallback(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null
+            || result.getData().getData() == null) {
+            String reason = call.getString("downloadsWriteError", "Downloads access was unavailable.");
+            call.reject("File was not saved. Downloads failed (" + reason + ") and the Android save picker was cancelled.");
+            return;
+        }
+        Uri destination = result.getData().getData();
+        String content = call.getString("content", "");
+        try (OutputStream stream = getContext().getContentResolver().openOutputStream(destination, "wt")) {
+            if (stream == null) throw new IllegalStateException("Selected file location could not be opened.");
+            stream.write(content.getBytes(StandardCharsets.UTF_8));
+            JSObject saved = new JSObject();
+            saved.put("saved", true);
+            saved.put("fallback", true);
+            saved.put("path", destination.toString());
+            call.resolve(saved);
+        } catch (Exception error) {
+            call.reject("Could not save to the selected location: " + error.getMessage(), error);
         }
     }
 

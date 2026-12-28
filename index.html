@@ -4815,19 +4815,31 @@
       `;
     }
 
-    function confirmTxtExportDownload() {
+    async function confirmTxtExportDownload() {
       const input = document.getElementById('txt-export-filename');
       const filename = normalizeExportFilename(input?.value, `realyou-${TODAY_STR}`, 'txt');
       closeModal();
-      downloadTxtFile(filename);
-      showToast(`Exported ${filename}`, 'emerald');
+      await downloadTxtFile(filename);
     }
 
-    function downloadTxtFile(filename = normalizeExportFilename(`realyou-${TODAY_STR}`, `realyou-${TODAY_STR}`, 'txt')) {
+    async function downloadTxtFile(filename = normalizeExportFilename(`realyou-${TODAY_STR}`, `realyou-${TODAY_STR}`, 'txt')) {
       state.exportActiveAction = 'txt';
       saveState();
       renderApp();
-      triggerDownload(filename, buildHumanReadableTxt(), 'text/plain;charset=utf-8');
+      const content = buildHumanReadableTxt();
+      if (window.RealUNative && typeof window.RealUNative.saveDownload === 'function') {
+        try {
+          const result = await window.RealUNative.saveDownload(filename, 'text/plain', content);
+          if (!result?.saved) throw new Error('Android did not confirm the file save.');
+          const savedPath = result.path || `Downloads/${filename}`;
+          showToast(result.fallback ? `Saved using Android file picker: ${savedPath}` : `Saved to ${savedPath}`, 'emerald');
+        } catch (error) {
+          showToast(`Could not save ${filename}. ${error?.message || 'Try again.'}`, 'rose');
+        }
+        return;
+      }
+      triggerDownload(filename, content, 'text/plain;charset=utf-8');
+      showToast(`Downloaded ${filename}`, 'emerald');
     }
 
     function downloadJsonBackup() {
@@ -4889,7 +4901,8 @@
         try {
           const result = await window.RealUNative.saveDownload(filename, 'application/json', content);
           if (!result?.saved) throw new Error('Android did not confirm the file save.');
-          showToast(`Saved to ${result.path || `Downloads/${filename}`}`, 'emerald');
+          const savedPath = result.path || `Downloads/${filename}`;
+          showToast(result.fallback ? `Saved using Android file picker: ${savedPath}` : `Saved to ${savedPath}`, 'emerald');
         } catch (error) {
           showToast(`Could not save ${filename} to Downloads. ${error?.message || 'Try again.'}`, 'rose');
         }
