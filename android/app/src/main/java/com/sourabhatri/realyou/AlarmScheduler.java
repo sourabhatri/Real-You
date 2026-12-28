@@ -14,6 +14,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 final class AlarmScheduler {
+    static final int SCHEDULE_FAILED = 0;
+    static final int SCHEDULE_EXACT = 1;
+    static final int SCHEDULE_FALLBACK = 2;
     static final String PREFS = "realyou_alarm_schedules";
     static final String IDS = "questionnaire_ids";
 
@@ -40,20 +43,18 @@ final class AlarmScheduler {
         }
     }
 
-    static boolean scheduleQuestionnaire(Context context, JSONObject questionnaire, long afterMillis) {
+    static int scheduleQuestionnaire(Context context, JSONObject questionnaire, long afterMillis) {
         JSONObject reminder = questionnaire.optJSONObject("reminder");
         String id = questionnaire.optString("id", "");
         if (id.isEmpty() || reminder == null || !reminder.optBoolean("enabled", false)
             || questionnaire.optBoolean("paused", false)) {
-            return false;
+            return SCHEDULE_FAILED;
         }
         long triggerAt = nextTrigger(reminder, afterMillis);
-        if (triggerAt <= afterMillis) return false;
+        if (triggerAt <= afterMillis) return SCHEDULE_FAILED;
 
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarms == null || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms())) {
-            return false;
-        }
+        if (alarms == null) return SCHEDULE_FAILED;
 
         Intent intent = new Intent(context, AlarmReceiver.class);
         intent.putExtra("questionnaireId", id);
@@ -63,8 +64,17 @@ final class AlarmScheduler {
             context, requestCode(id), intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
-        return true;
+        boolean canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms();
+        if (canUseExact) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+            return SCHEDULE_EXACT;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+        } else {
+            alarms.set(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+        }
+        return SCHEDULE_FALLBACK;
     }
 
     static long nextTrigger(JSONObject reminder, long afterMillis) {

@@ -136,7 +136,7 @@
         compactCards: false,
         fontScale: 'normal',
         lightMode: true,
-        ringtoneId: 'emerald_chime',
+        ringtoneId: 'gentle_marimba',
         customRingtone: null
       },
 
@@ -399,6 +399,9 @@
         const parsed = JSON.parse(raw);
         if (!parsed.selectedDate) parsed.selectedDate = TODAY_STR;
         if (!parsed.currentMonthYear) parsed.currentMonthYear = CURRENT_MONTH_STR;
+        if (parsed.appearance && !['gentle_marimba', 'silent', 'custom'].includes(parsed.appearance.ringtoneId)) {
+          parsed.appearance.ringtoneId = 'gentle_marimba';
+        }
         return parsed;
       } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1054,15 +1057,15 @@
     }
 
     const RINGTONE_OPTIONS = [
-      { id: 'emerald_chime', name: 'Emerald Chime', freq: 587.33 },
-      { id: 'soft_bell', name: 'Soft Bell', freq: 523.25 },
-      { id: 'pulse_classic', name: 'Pulse Classic', freq: 440.0 },
       { id: 'gentle_marimba', name: 'Gentle Marimba', freq: 659.25 },
       { id: 'silent', name: 'Silent', freq: 0 }
     ];
 
     let customRingtoneAudio = null;
     let customRingtoneObjectUrl = null;
+    let ringtonePreviewTimeout = null;
+    let ringtonePreviewContext = null;
+    let ringtonePreviewOscillator = null;
 
     function getRingtoneLabel(id) {
       if (id === 'custom') {
@@ -1070,31 +1073,70 @@
         return name ? `Custom: ${name}` : 'Custom Ringtone';
       }
       const found = RINGTONE_OPTIONS.find(r => r.id === id);
-      return found ? found.name : 'Emerald Chime';
+      return found ? found.name : 'Gentle Marimba';
     }
 
     function stopCustomAudioPreview() {
+      if (ringtonePreviewTimeout) {
+        clearTimeout(ringtonePreviewTimeout);
+        ringtonePreviewTimeout = null;
+      }
       if (customRingtoneAudio) {
         try {
           customRingtoneAudio.pause();
           customRingtoneAudio.currentTime = 0;
+          customRingtoneAudio.removeAttribute('src');
+          customRingtoneAudio.load();
         } catch (e) {}
+        customRingtoneAudio = null;
       }
+      if (ringtonePreviewOscillator) {
+        try { ringtonePreviewOscillator.stop(); } catch (e) {}
+        ringtonePreviewOscillator = null;
+      }
+      if (ringtonePreviewContext) {
+        ringtonePreviewContext.close().catch(() => {});
+        ringtonePreviewContext = null;
+      }
+      try { window.RealUNative?.stopRingtonePreview?.().catch(() => {}); } catch (e) {}
     }
 
-    function previewRingtone(id) {
+    async function previewRingtone(id) {
       stopCustomAudioPreview();
       if (id === 'custom') {
         const custom = state.appearance?.customRingtone;
-        if (!custom || !custom.previewUrl) {
+        const nativeUri = custom?.contentUri || custom?.uri || custom?.fileUri;
+        const source = custom?.previewUrl || custom?.webPath || nativeUri || custom?.path;
+        if (!custom || !source) {
           showToast('Choose an audio file to preview custom ringtone', 'amber');
           return;
         }
+        if (nativeUri && window.RealUNative?.previewRingtone) {
+          try {
+            await window.RealUNative.previewRingtone(nativeUri);
+            ringtonePreviewTimeout = setTimeout(() => stopCustomAudioPreview(), 4000);
+            return;
+          } catch (e) {
+            if (!custom.previewUrl && !custom.webPath) {
+              showToast('Could not play the selected ringtone file', 'rose');
+              return;
+            }
+          }
+        }
         try {
-          customRingtoneAudio = new Audio(custom.previewUrl);
-          customRingtoneAudio.play().catch(() => {});
-          setTimeout(() => stopCustomAudioPreview(), 3000);
-        } catch (e) {}
+          let audioSource = source;
+          if (/^(file|content):\/\//i.test(audioSource) && window.Capacitor?.convertFileSrc) {
+            audioSource = window.Capacitor.convertFileSrc(audioSource);
+          }
+          customRingtoneAudio = new Audio(audioSource);
+          customRingtoneAudio.preload = 'auto';
+          customRingtoneAudio.volume = 1;
+          await customRingtoneAudio.play();
+          ringtonePreviewTimeout = setTimeout(() => stopCustomAudioPreview(), 4000);
+        } catch (e) {
+          stopCustomAudioPreview();
+          showToast('Could not play the selected ringtone file', 'rose');
+        }
         return;
       }
       const tone = RINGTONE_OPTIONS.find(r => r.id === id);
@@ -1106,7 +1148,9 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
+        ringtonePreviewContext = ctx;
         const osc = ctx.createOscillator();
+        ringtonePreviewOscillator = osc;
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.value = tone.freq;
@@ -1116,7 +1160,12 @@
         gain.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + 0.68);
-        setTimeout(() => ctx.close().catch(() => {}), 800);
+        ringtonePreviewTimeout = setTimeout(() => {
+          ctx.close().catch(() => {});
+          if (ringtonePreviewContext === ctx) ringtonePreviewContext = null;
+          if (ringtonePreviewOscillator === osc) ringtonePreviewOscillator = null;
+          ringtonePreviewTimeout = null;
+        }, 800);
       } catch (e) {}
     }
 
@@ -1124,6 +1173,7 @@
       const file = event.target.files?.[0];
       if (!file) return;
 
+      stopCustomAudioPreview();
       if (customRingtoneObjectUrl) {
         try { URL.revokeObjectURL(customRingtoneObjectUrl); } catch (e) {}
       }
@@ -1145,7 +1195,7 @@
     function openRingtonesModal() {
       const root = document.getElementById('modal-root');
       root.classList.remove('hidden');
-      const currentId = (state.appearance && state.appearance.ringtoneId) || 'emerald_chime';
+      const currentId = (state.appearance && state.appearance.ringtoneId) || 'gentle_marimba';
       const customTone = state.appearance?.customRingtone;
       const isCustomActive = currentId === 'custom';
 
@@ -1216,9 +1266,11 @@
     function openNotificationsModal() {
       const root = document.getElementById('modal-root');
       root.classList.remove('hidden');
-      const permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
       const activeCount = state.questionnaires.filter(q => !q.paused && q.reminder?.enabled).length;
       const bridgeAvailable = Boolean(window.RealUNative && typeof window.RealUNative.syncAlarms === 'function');
+      const permission = bridgeAvailable
+        ? 'Android permission prompt on sync'
+        : (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
 
       root.innerHTML = `
         <div class="w-full sm:w-[412px] bg-pulse-surface border-t sm:border border-pulse-border rounded-t-3xl p-5 space-y-3.5 animate-sheet max-h-[90vh] overflow-y-auto">
@@ -1239,7 +1291,7 @@
 
           <div class="p-3.5 rounded-2xl bg-pulse-card border border-pulse-border flex items-center justify-between gap-3">
             <div>
-              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Browser Permission</p>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Notification Permission</p>
               <p class="text-sm font-bold text-white mt-0.5 capitalize">${escapeHTML(permission)}</p>
             </div>
             <button onclick="requestNotificationPermission()" class="px-3 py-2 rounded-xl bg-pulse-violet hover:bg-pulse-violetLight text-white text-xs font-bold transition active:scale-95">
@@ -1266,6 +1318,12 @@
 
     async function requestNotificationPermission() {
       try {
+        if (window.RealUNative && typeof window.RealUNative.requestNotificationPermission === 'function') {
+          const result = await window.RealUNative.requestNotificationPermission();
+          showToast(result?.granted ? 'Android notifications enabled' : 'Allow notifications in Android to receive reminder alerts', result?.granted ? 'emerald' : 'amber');
+          openNotificationsModal();
+          return;
+        }
         if (typeof Notification === 'undefined') {
           showToast('Notifications are handled by the native app wrapper', 'amber');
           return;
@@ -3458,18 +3516,12 @@
       const activeAlarms = state.questionnaires.filter(q => !q.paused && q.reminder.enabled).length;
       const payload = JSON.stringify({
         ringDurationSeconds: 30,
-        ringtoneId: state.appearance?.ringtoneId || 'emerald_chime',
+        ringtoneId: state.appearance?.ringtoneId || 'gentle_marimba',
         customRingtone: state.appearance?.customRingtone || null,
         questionnaires: state.questionnaires
       });
       try {
         const exactPermission = await bridge.checkExactAlarmPermission();
-        if (!exactPermission?.granted) {
-          await bridge.requestExactAlarmPermission();
-          showToast('Allow exact alarms in Android Settings, then tap Sync Alarms again.', 'amber');
-          return;
-        }
-
         const notificationPermission = await bridge.requestNotificationPermission();
         if (notificationPermission && notificationPermission.granted === false) {
           showToast('Allow notifications to receive reminder alerts.', 'amber');
@@ -3478,9 +3530,15 @@
 
         const result = await bridge.syncAlarms(payload);
         const scheduled = Number.isFinite(result?.scheduled) ? result.scheduled : activeAlarms;
-        showToast(`RealUNative scheduled ${scheduled} exact Android alarms`, 'emerald');
+        if (activeAlarms > 0 && scheduled === 0) {
+          showToast('No reminder alarms could be scheduled. Check each reminder’s days and time.', 'rose');
+        } else if (!exactPermission?.granted && scheduled > 0) {
+          showToast(`Scheduled ${result.scheduledFallback || scheduled} Android reminders with flexible timing. Allow exact alarms in Android Settings for precise timing.`, 'amber');
+        } else {
+          showToast(`Scheduled ${result.scheduledExact ?? scheduled} exact Android reminders`, 'emerald');
+        }
       } catch (error) {
-        showToast('Could not sync Android alarms. Check permissions and try again.', 'rose');
+        showToast(`Could not sync Android alarms: ${error?.message || 'check permissions and try again.'}`, 'rose');
       }
     }
 
@@ -4703,7 +4761,7 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function openTxtExportConfirmModal() {
@@ -4792,6 +4850,11 @@
               <span class="font-bold text-white truncate max-w-[250px]">Questionnaires, logs, missed slots, to-dos</span>
             </div>
           </div>
+          <label for="json-backup-filename" class="block text-xs font-semibold text-slate-300">File name</label>
+          <div class="flex items-center gap-2">
+            <input id="json-backup-filename" type="text" maxlength="96" value="realyou-backup-${escapeHTML(TODAY_STR)}" class="min-w-0 flex-1 rounded-xl bg-pulse-bg border border-pulse-border px-3 py-2.5 text-sm text-white outline-none focus:border-pulse-violetLight" />
+            <span class="text-xs text-slate-400">.json</span>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="closeModal()" class="py-2.5 rounded-xl bg-pulse-card hover:bg-pulse-elevated border border-pulse-border text-xs font-bold text-white transition">Cancel</button>
             <button type="button" onclick="confirmJsonBackupDownload()" class="text-white-force py-2.5 rounded-xl bg-pulse-violet hover:bg-pulse-violetLight text-xs font-bold transition">OK</button>
@@ -4800,11 +4863,35 @@
       `;
     }
 
-    function confirmJsonBackupDownload() {
+    function normalizeJsonBackupFilename(value) {
+      const defaultName = `realyou-backup-${TODAY_STR}`;
+      const clean = String(value || '')
+        .trim()
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+        .replace(/\.json$/i, '')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 96);
+      return `${clean || defaultName}.json`;
+    }
+
+    async function confirmJsonBackupDownload() {
+      const input = document.getElementById('json-backup-filename');
+      const filename = normalizeJsonBackupFilename(input?.value);
       closeModal();
       const payload = buildBackupPayload();
-      triggerDownload(`realyou-backup-${TODAY_STR}.json`, JSON.stringify(payload, null, 2), 'application/json');
-      showToast('Data-only JSON backup downloaded', 'emerald');
+      const content = JSON.stringify(payload, null, 2);
+      if (window.RealUNative && typeof window.RealUNative.saveDownload === 'function') {
+        try {
+          const result = await window.RealUNative.saveDownload(filename, 'application/json', content);
+          if (!result?.saved) throw new Error('Android did not confirm the file save.');
+          showToast(`Saved to ${result.path || `Downloads/${filename}`}`, 'emerald');
+        } catch (error) {
+          showToast(`Could not save ${filename} to Downloads. ${error?.message || 'Try again.'}`, 'rose');
+        }
+        return;
+      }
+      triggerDownload(filename, content, 'application/json');
+      showToast(`Downloaded ${filename}`, 'emerald');
     }
 
     function importJsonBackup(e) {

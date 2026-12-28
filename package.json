@@ -6,7 +6,8 @@
   "type": "module",
   "dependencies": {
     "@capacitor/android": "^6.2.1",
-    "@capacitor/core": "^6.2.1"
+    "@capacitor/core": "^6.2.1",
+    "@capacitor/splash-screen": "^6.0.4"
   },
   "scripts": {
     "dev": "vite",

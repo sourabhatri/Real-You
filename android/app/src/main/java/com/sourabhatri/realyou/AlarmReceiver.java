@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.os.Build;
 
 import androidx.core.app.NotificationCompat;
@@ -15,7 +17,7 @@ import androidx.core.app.NotificationManagerCompat;
 import org.json.JSONObject;
 
 public class AlarmReceiver extends BroadcastReceiver {
-    static final String CHANNEL_ID = "realyou_reminders";
+    static final String CHANNEL_ID = "realyou_reminders_v2";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -65,6 +67,13 @@ public class AlarmReceiver extends BroadcastReceiver {
             CHANNEL_ID, "RealYou reminders", NotificationManager.IMPORTANCE_HIGH
         );
         channel.setDescription("Questionnaire reminder alarms");
+        channel.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+            new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        );
         manager.createNotificationChannel(channel);
     }
 }

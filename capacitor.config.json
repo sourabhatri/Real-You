@@ -1,5 +1,13 @@
 {
   "appId": "com.sourabhatri.realyou",
   "appName": "RealYou",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": false,
+      "showSpinner": false,
+      "backgroundColor": "#0b0a14"
+    }
+  }
 }

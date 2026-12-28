@@ -7,9 +7,15 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
 
@@ -38,6 +44,15 @@ import java.util.Set;
     }
 )
 public class RealUNativePlugin extends Plugin {
+    private final Handler previewHandler = new Handler(Looper.getMainLooper());
+    private MediaPlayer previewPlayer;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
+    private Runnable stopPreviewTask;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = change -> {
+        if (change <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) releasePreviewPlayer();
+    };
+
     @PluginMethod
     public void saveAutoBackup(PluginCall call) {
         String payload = call.getString("payload", "{}");
@@ -73,6 +88,27 @@ public class RealUNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void saveDownload(PluginCall call) {
+        String requestedName = call.getString("filename", "realyou-backup.json");
+        String mimeType = call.getString("mimeType", "application/json");
+        String content = call.getString("content", "");
+        String filename = sanitizeFilename(requestedName);
+        if (filename.isEmpty()) {
+            call.reject("A valid backup filename is required.");
+            return;
+        }
+        try {
+            String path = writeDownload(getContext(), filename, mimeType, content);
+            JSObject result = new JSObject();
+            result.put("saved", true);
+            result.put("path", path);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not save the backup to Downloads.", error);
+        }
+    }
+
+    @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
         if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications").toString().equals("granted")) {
             JSObject result = new JSObject();
@@ -81,6 +117,152 @@ public class RealUNativePlugin extends Plugin {
             return;
         }
         requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+    }
+
+    @PluginMethod
+    public void previewRingtone(PluginCall call) {
+        String source = call.getString("uri", "");
+        if (source.isEmpty()) {
+            call.reject("No ringtone file was selected.");
+            return;
+        }
+        releasePreviewPlayer();
+        try {
+            audioManager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null || !requestAudioFocus()) {
+                call.reject("Audio focus is unavailable.");
+                return;
+            }
+            MediaPlayer player = new MediaPlayer();
+            previewPlayer = player;
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+            player.setDataSource(getContext(), Uri.parse(source));
+            player.setOnPreparedListener(prepared -> {
+                try {
+                    prepared.start();
+                    stopPreviewTask = this::releasePreviewPlayer;
+                    previewHandler.postDelayed(stopPreviewTask, 4000);
+                    call.resolve();
+                } catch (Exception error) {
+                    releasePreviewPlayer();
+                    call.reject("Could not play the selected ringtone.", error);
+                }
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                releasePreviewPlayer();
+                call.reject("Could not play the selected ringtone.");
+                return true;
+            });
+            player.setOnCompletionListener(ignored -> releasePreviewPlayer());
+            player.prepareAsync();
+        } catch (Exception error) {
+            releasePreviewPlayer();
+            call.reject("Could not open the selected ringtone.", error);
+        }
+    }
+
+    @PluginMethod
+    public void stopRingtonePreview(PluginCall call) {
+        releasePreviewPlayer();
+        call.resolve();
+    }
+
+    private boolean requestAudioFocus() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(attributes)
+                .setOnAudioFocusChangeListener(audioFocusListener)
+                .build();
+            return audioManager.requestAudioFocus(audioFocusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        }
+        return audioManager.requestAudioFocus(
+            audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    private synchronized void releasePreviewPlayer() {
+        if (stopPreviewTask != null) previewHandler.removeCallbacks(stopPreviewTask);
+        stopPreviewTask = null;
+        if (previewPlayer != null) {
+            try { if (previewPlayer.isPlaying()) previewPlayer.stop(); } catch (Exception ignored) {}
+            try { previewPlayer.reset(); previewPlayer.release(); } catch (Exception ignored) {}
+            previewPlayer = null;
+        }
+        if (audioManager != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                } else {
+                    audioManager.abandonAudioFocus(audioFocusListener);
+                }
+            } catch (Exception ignored) {}
+        }
+        audioFocusRequest = null;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        releasePreviewPlayer();
+        super.handleOnDestroy();
+    }
+
+    private String sanitizeFilename(String filename) {
+        String safe = filename == null ? "" : filename.trim()
+            .replaceAll("[\\\\/:*?\\\"<>|\\p{Cntrl}]", "_");
+        while (safe.startsWith(".")) safe = safe.substring(1);
+        return safe;
+    }
+
+    private String writeDownload(Context context, String filename, String mimeType, String content) throws Exception {
+        byte[] data = content.getBytes(StandardCharsets.UTF_8);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentResolver resolver = context.getContentResolver();
+            Uri collection = MediaStore.Files.getContentUri("external");
+            String relativePath = Environment.DIRECTORY_DOWNLOADS + "/";
+            Uri target = null;
+            try (android.database.Cursor cursor = resolver.query(
+                collection,
+                new String[] { MediaStore.MediaColumns._ID },
+                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                new String[] { filename, relativePath },
+                null
+            )) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    target = Uri.withAppendedPath(collection, cursor.getString(0));
+                }
+            }
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            if (target == null) target = resolver.insert(collection, values);
+            else resolver.update(target, values, null, null);
+            if (target == null) throw new IllegalStateException("Downloads did not accept the file.");
+            try (OutputStream stream = resolver.openOutputStream(target, "wt")) {
+                if (stream == null) throw new IllegalStateException("Downloads file stream is unavailable.");
+                stream.write(data);
+            }
+            ContentValues complete = new ContentValues();
+            complete.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(target, complete, null, null);
+            return "Downloads/" + filename;
+        }
+
+        File directory = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Downloads folder is unavailable.");
+        File target = new File(directory, filename);
+        try (FileOutputStream stream = new FileOutputStream(target, false)) {
+            stream.write(data);
+        }
+        return target.getAbsolutePath();
     }
 
     @PermissionCallback
@@ -93,10 +275,6 @@ public class RealUNativePlugin extends Plugin {
     @PluginMethod
     public void syncAlarms(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
-            call.reject("Exact alarm access is not enabled.");
-            return;
-        }
         try {
             JSONObject payload = new JSONObject(call.getString("payload", "{}"));
             JSONArray questionnaires = payload.optJSONArray("questionnaires");
@@ -110,7 +288,8 @@ public class RealUNativePlugin extends Plugin {
             SharedPreferences.Editor editor = prefs.edit().clear();
             HashSet<String> ids = new HashSet<>();
             long now = System.currentTimeMillis();
-            int scheduled = 0;
+            int scheduledExact = 0;
+            int scheduledFallback = 0;
             for (int i = 0; i < questionnaires.length(); i++) {
                 JSONObject q = questionnaires.optJSONObject(i);
                 if (q == null || q.optBoolean("paused", false)) continue;
@@ -119,12 +298,16 @@ public class RealUNativePlugin extends Plugin {
                 if (id.isEmpty() || reminder == null || !reminder.optBoolean("enabled", false)) continue;
                 editor.putString(AlarmScheduler.scheduleKey(id), q.toString());
                 ids.add(id);
-                if (AlarmScheduler.scheduleQuestionnaire(context, q, now)) scheduled++;
+                int scheduleMode = AlarmScheduler.scheduleQuestionnaire(context, q, now);
+                if (scheduleMode == AlarmScheduler.SCHEDULE_EXACT) scheduledExact++;
+                else if (scheduleMode == AlarmScheduler.SCHEDULE_FALLBACK) scheduledFallback++;
             }
             editor.putStringSet(AlarmScheduler.IDS, ids).apply();
 
             JSObject result = new JSObject();
-            result.put("scheduled", scheduled);
+            result.put("scheduled", scheduledExact + scheduledFallback);
+            result.put("scheduledExact", scheduledExact);
+            result.put("scheduledFallback", scheduledFallback);
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Could not synchronize reminder alarms.", error);

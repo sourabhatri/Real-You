@@ -12,7 +12,7 @@ const PRECACHE_URLS = [
   './fonts/inter-latin-600-normal.woff2',
   './fonts/inter-latin-700-normal.woff2',
   './fonts/inter-latin-800-normal.woff2',
-  './assets/index-52ii5_QT.js',
+  './assets/index-BDIZF-5A.js',
   './assets/style-B9LqfA9X.css',
 ];
 
