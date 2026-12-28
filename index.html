@@ -1189,7 +1189,6 @@
       saveState();
       previewRingtone('custom');
       openRingtonesModal();
-      showToast(`Added custom ringtone: ${file.name}`, 'emerald');
     }
 
     function openRingtonesModal() {
@@ -1260,7 +1259,7 @@
       saveState();
       previewRingtone(id);
       openRingtonesModal();
-      showToast(`Ringtone set to ${getRingtoneLabel(id)}`, 'emerald');
+      if (id !== 'custom') showToast(`Ringtone set to ${getRingtoneLabel(id)}`, 'emerald');
     }
 
     function openNotificationsModal() {
