@@ -3,7 +3,6 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 if (Capacitor.isNativePlatform() && !window.RealUNative) {
   const nativePlugin = registerPlugin('RealUNative');
-  const splashScreen = registerPlugin('SplashScreen');
   window.RealUNative = {
     saveAutoBackup: (payload) => nativePlugin.saveAutoBackup({ payload }),
     syncAlarms: (payload) => nativePlugin.syncAlarms({ payload }),
@@ -16,11 +15,6 @@ if (Capacitor.isNativePlatform() && !window.RealUNative) {
     stopRingtonePreview: () => nativePlugin.stopRingtonePreview(),
     saveDownload: (filename, mimeType, content) => nativePlugin.saveDownload({ filename, mimeType, content })
   };
-  window.addEventListener('DOMContentLoaded', () => {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      splashScreen.hide().catch(() => {});
-    }));
-  });
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

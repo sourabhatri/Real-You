@@ -1,4 +1,4 @@
-const CACHE_NAME = 'realyou-offline-v6';
+const CACHE_NAME = 'realyou-offline-v7';
 
 const PRECACHE_URLS = [
   './',
@@ -12,7 +12,7 @@ const PRECACHE_URLS = [
   './fonts/inter-latin-600-normal.woff2',
   './fonts/inter-latin-700-normal.woff2',
   './fonts/inter-latin-800-normal.woff2',
-  './assets/index-CspUnVm_.js',
+  './assets/index-BLN5k70d.js',
   './assets/style-B9LqfA9X.css',
 ];
 
@@ -60,21 +60,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML navigations so rebuilt updates appear immediately
-  // while falling back to the cached shell when offline.
+  // Return the cached app shell immediately and refresh it in the background.
   if (request.mode === 'navigate') {
+    const refresh = fetch(request).then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          return caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', networkResponse.clone()))
+            .then(() => networkResponse);
+        }
+        return networkResponse;
+      });
+    event.waitUntil(refresh.catch(() => null));
     event.respondWith(
-      fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put('./index.html', responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+      caches.match('./index.html')
+        .then((cached) => cached || caches.match('./'))
+        .then((cached) => cached || refresh)
+        .catch(() => refresh)
     );
     return;
   }
