@@ -41,11 +41,22 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+          test -s dist/index.html
           npx cap sync android
+          test -s android/app/src/main/assets/public/index.html
 
-      - name: Build debug APK
+      - name: Build signed debug APK
         working-directory: android
         run: ./gradlew assembleDebug
+
+      - name: Verify APK output
+        run: |
+          apk_path="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk_path"
+          apk_size=$(stat -c%s "$apk_path")
+          echo "APK: $apk_path ($apk_size bytes)"
+          test "$apk_size" -gt 100000
+          unzip -t "$apk_path" >/dev/null
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
