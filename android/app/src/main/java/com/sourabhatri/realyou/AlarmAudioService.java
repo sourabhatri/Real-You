@@ -111,11 +111,12 @@ public class AlarmAudioService extends Service {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null && manager.getNotificationChannel(CHANNEL) == null)
+            if (manager != null && manager.getNotificationChannel(CHANNEL) == null) {
                 NotificationChannel channel = new NotificationChannel(CHANNEL, "Active RealYou alarms", NotificationManager.IMPORTANCE_HIGH);
                 channel.setSound(null, null);
                 channel.enableVibration(false);
                 manager.createNotificationChannel(channel);
+            }
         }
     }
 
