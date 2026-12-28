@@ -3395,6 +3395,7 @@
       q.reminder.enabled = enabled;
       saveState();
       renderApp();
+      if (enabled && window.RealUNative) testNativeBridge();
     }
 
     function openEditReminderModal(id) {
@@ -3503,9 +3504,46 @@
       closeModal();
       renderApp();
       showToast(`Saved ${mode === 'interval' ? 'Interval' : 'Fixed Time'} schedule for "${q.title}"`, 'emerald');
+      if (window.RealUNative) testNativeBridge();
     }
 
-    async function testNativeBridge() {
+    function openAlarmPermissionModal(permissions, allowInexactFallback = false) {
+      const root = document.getElementById('modal-root');
+      root.classList.remove('hidden');
+      const missingNotifications = !permissions?.notificationsGranted;
+      const missingExact = !permissions?.exactAlarmGranted;
+      const lines = [
+        missingNotifications ? 'Notifications are turned off, so Android cannot show reminder alerts.' : '',
+        missingExact ? 'Alarms & reminders access is off, so exact reminder times cannot be guaranteed.' : ''
+      ].filter(Boolean);
+      root.innerHTML = `
+        <div class="w-full sm:w-[412px] bg-pulse-surface border-t sm:border border-pulse-border rounded-t-3xl p-5 space-y-4 animate-sheet">
+          <div>
+            <h3 class="text-base font-bold text-white">Android reminder permissions needed</h3>
+            <p class="text-xs text-slate-400 mt-1">${escapeHTML(lines.join(' '))}</p>
+          </div>
+          <div class="space-y-2">
+            ${missingNotifications ? '<button type="button" onclick="openAlarmPermissionSettings(\'notifications\')" class="w-full py-2.5 rounded-xl bg-pulse-card border border-pulse-border text-xs font-bold text-white">Open Notification Settings</button>' : ''}
+            ${missingExact ? '<button type="button" onclick="openAlarmPermissionSettings(\'exactAlarm\')" class="w-full py-2.5 rounded-xl bg-pulse-card border border-pulse-border text-xs font-bold text-white">Open Alarms &amp; reminders Settings</button>' : ''}
+          </div>
+          <div class="grid ${missingExact && !missingNotifications ? 'grid-cols-3' : 'grid-cols-2'} gap-2">
+            <button type="button" onclick="closeModal()" class="py-2.5 rounded-xl bg-pulse-card border border-pulse-border text-xs font-bold text-white">Cancel</button>
+            <button type="button" onclick="closeModal(); testNativeBridge()" class="py-2.5 rounded-xl bg-pulse-card border border-pulse-border text-xs font-bold text-white">Retry / Check again</button>
+            ${missingExact && !missingNotifications && !allowInexactFallback ? '<button type="button" onclick="closeModal(); testNativeBridge(true)" class="text-white-force py-2.5 rounded-xl bg-pulse-violet text-xs font-bold">Use flexible timing</button>' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    async function openAlarmPermissionSettings(permission) {
+      try {
+        await window.RealUNative.openAlarmPermissionSettings(permission);
+      } catch (error) {
+        showToast(`Could not open Android settings: ${error?.message || 'try Settings manually.'}`, 'rose');
+      }
+    }
+
+    async function testNativeBridge(allowInexactFallback = false) {
       const bridge = window.RealUNative;
       if (!bridge || typeof bridge.syncAlarms !== 'function') {
         showToast('Native alarm sync is available in the Android app; web preview is unchanged.', 'amber');
@@ -3515,15 +3553,15 @@
       const activeAlarms = state.questionnaires.filter(q => !q.paused && q.reminder.enabled).length;
       const payload = JSON.stringify({
         ringDurationSeconds: 30,
+        allowInexactFallback,
         ringtoneId: state.appearance?.ringtoneId || 'gentle_marimba',
         customRingtone: state.appearance?.customRingtone || null,
         questionnaires: state.questionnaires
       });
       try {
-        const exactPermission = await bridge.checkExactAlarmPermission();
-        const notificationPermission = await bridge.requestNotificationPermission();
-        if (notificationPermission && notificationPermission.granted === false) {
-          showToast('Allow notifications to receive reminder alerts.', 'amber');
+        const permissions = await bridge.checkAlarmPermissions();
+        if (!permissions.notificationsGranted || (!permissions.exactAlarmGranted && !allowInexactFallback)) {
+          openAlarmPermissionModal(permissions, allowInexactFallback);
           return;
         }
 
@@ -3531,10 +3569,11 @@
         const scheduled = Number.isFinite(result?.scheduled) ? result.scheduled : activeAlarms;
         if (activeAlarms > 0 && scheduled === 0) {
           showToast('No reminder alarms could be scheduled. Check each reminder’s days and time.', 'rose');
-        } else if (!exactPermission?.granted && scheduled > 0) {
-          showToast(`Scheduled ${result.scheduledFallback || scheduled} Android reminders with flexible timing. Allow exact alarms in Android Settings for precise timing.`, 'amber');
+        } else if (result.scheduledFallback > 0) {
+          showToast(`Scheduled ${result.scheduledFallback} flexible Android reminders. Next: ${new Date(result.nextTriggerAt).toLocaleString()}`, 'amber');
         } else {
-          showToast(`Scheduled ${result.scheduledExact ?? scheduled} exact Android reminders`, 'emerald');
+          const nextTime = result.nextTriggerAt ? ` Next: ${new Date(result.nextTriggerAt).toLocaleString()}.` : '';
+          showToast(`Scheduled ${result.scheduledExact ?? scheduled} exact Android reminders.${nextTime}`, 'emerald');
         }
       } catch (error) {
         showToast(`Could not sync Android alarms: ${error?.message || 'check permissions and try again.'}`, 'rose');

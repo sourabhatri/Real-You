@@ -20,7 +20,11 @@ public class AlarmBootReceiver extends BroadcastReceiver {
             try {
                 String saved = prefs.getString(AlarmScheduler.scheduleKey(id), null);
                 if (saved != null) {
-                    AlarmScheduler.scheduleQuestionnaire(context, new JSONObject(saved), System.currentTimeMillis());
+                    JSONObject questionnaire = new JSONObject(saved);
+                    AlarmScheduler.scheduleQuestionnaire(
+                        context, questionnaire, System.currentTimeMillis(),
+                        questionnaire.optBoolean("nativeAllowInexactFallback", false)
+                    );
                 }
             } catch (Exception ignored) {}
         }

@@ -17,6 +17,7 @@ final class AlarmScheduler {
     static final int SCHEDULE_FAILED = 0;
     static final int SCHEDULE_EXACT = 1;
     static final int SCHEDULE_FALLBACK = 2;
+    static final int SCHEDULE_EXACT_PERMISSION_DENIED = 3;
     static final String PREFS = "realyou_alarm_schedules";
     static final String IDS = "questionnaire_ids";
 
@@ -43,7 +44,7 @@ final class AlarmScheduler {
         }
     }
 
-    static int scheduleQuestionnaire(Context context, JSONObject questionnaire, long afterMillis) {
+    static int scheduleQuestionnaire(Context context, JSONObject questionnaire, long afterMillis, boolean allowInexactFallback) {
         JSONObject reminder = questionnaire.optJSONObject("reminder");
         String id = questionnaire.optString("id", "");
         if (id.isEmpty() || reminder == null || !reminder.optBoolean("enabled", false)
@@ -60,6 +61,8 @@ final class AlarmScheduler {
         intent.putExtra("questionnaireId", id);
         intent.putExtra("questionnaireTitle", questionnaire.optString("title", "RealYou reminder"));
         intent.putExtra("ringDurationSeconds", 30);
+        intent.putExtra("ringtoneId", questionnaire.optString("nativeRingtoneId", "gentle_marimba"));
+        intent.putExtra("ringtoneUri", questionnaire.optString("nativeRingtoneUri", ""));
         PendingIntent pending = PendingIntent.getBroadcast(
             context, requestCode(id), intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
@@ -69,6 +72,7 @@ final class AlarmScheduler {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
             return SCHEDULE_EXACT;
         }
+        if (!allowInexactFallback) return SCHEDULE_EXACT_PERMISSION_DENIED;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
         } else {

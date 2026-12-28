@@ -20,6 +20,7 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.app.NotificationManagerCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -70,11 +71,57 @@ public class RealUNativePlugin extends Plugin {
 
     @PluginMethod
     public void checkExactAlarmPermission(PluginCall call) {
+        AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-            || ((AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms();
+            || (manager != null && manager.canScheduleExactAlarms());
         JSObject result = new JSObject();
         result.put("granted", granted);
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void checkAlarmPermissions(PluginCall call) {
+        AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+        boolean exactGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+            || (manager != null && manager.canScheduleExactAlarms());
+        boolean notificationsGranted = Build.VERSION.SDK_INT < 33
+            || NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        JSObject result = new JSObject();
+        result.put("exactAlarmGranted", exactGranted);
+        result.put("notificationsGranted", notificationsGranted);
+        result.put("apiLevel", Build.VERSION.SDK_INT);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openAlarmPermissionSettings(PluginCall call) {
+        String permission = call.getString("permission", "exactAlarm");
+        Intent settings;
+        if ("notifications".equals(permission)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                settings = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                settings.putExtra("android.provider.extra.APP_PACKAGE", getContext().getPackageName());
+            } else {
+                settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName()));
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            settings = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:" + getContext().getPackageName()));
+        } else {
+            JSObject result = new JSObject();
+            result.put("openedSettings", false);
+            call.resolve(result);
+            return;
+        }
+        try {
+            getActivity().startActivity(settings);
+            JSObject result = new JSObject();
+            result.put("openedSettings", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not open Android permission settings.", error);
+        }
     }
 
     @PluginMethod
@@ -314,11 +361,31 @@ public class RealUNativePlugin extends Plugin {
 
     @PluginMethod
     public void syncAlarms(PluginCall call) {
-        AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         try {
             JSONObject payload = new JSONObject(call.getString("payload", "{}"));
+            boolean notificationsGranted = Build.VERSION.SDK_INT < 33
+                || NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+            if (!notificationsGranted) {
+                call.reject("Notification permission is required to show reminder alerts.", "POST_NOTIFICATIONS_REQUIRED");
+                return;
+            }
+            AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            boolean exactGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || (manager != null && manager.canScheduleExactAlarms());
+            boolean allowInexactFallback = payload.optBoolean("allowInexactFallback", false);
+            if (!exactGranted && !allowInexactFallback) {
+                call.reject("Exact alarm access is required for precise reminder times.", "EXACT_ALARM_PERMISSION_REQUIRED");
+                return;
+            }
             JSONArray questionnaires = payload.optJSONArray("questionnaires");
             if (questionnaires == null) questionnaires = new JSONArray();
+
+            String ringtoneId = payload.optString("ringtoneId", "gentle_marimba");
+            JSONObject customRingtone = payload.optJSONObject("customRingtone");
+            String ringtoneUri = customRingtone == null ? "" : customRingtone.optString(
+                "contentUri", customRingtone.optString("uri", customRingtone.optString("fileUri", customRingtone.optString("previewUrl", "")))
+            );
+            if (!ringtoneUri.startsWith("content://") && !ringtoneUri.startsWith("android.resource://")) ringtoneUri = "";
 
             Context context = getContext();
             SharedPreferences prefs = context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
@@ -330,17 +397,24 @@ public class RealUNativePlugin extends Plugin {
             long now = System.currentTimeMillis();
             int scheduledExact = 0;
             int scheduledFallback = 0;
+            long nextTriggerAt = Long.MAX_VALUE;
             for (int i = 0; i < questionnaires.length(); i++) {
                 JSONObject q = questionnaires.optJSONObject(i);
                 if (q == null || q.optBoolean("paused", false)) continue;
                 JSONObject reminder = q.optJSONObject("reminder");
                 String id = q.optString("id", "");
                 if (id.isEmpty() || reminder == null || !reminder.optBoolean("enabled", false)) continue;
+                q.put("nativeRingtoneId", ringtoneId);
+                q.put("nativeRingtoneUri", ringtoneUri);
+                q.put("nativeAllowInexactFallback", allowInexactFallback);
                 editor.putString(AlarmScheduler.scheduleKey(id), q.toString());
                 ids.add(id);
-                int scheduleMode = AlarmScheduler.scheduleQuestionnaire(context, q, now);
+                int scheduleMode = AlarmScheduler.scheduleQuestionnaire(context, q, now, allowInexactFallback);
                 if (scheduleMode == AlarmScheduler.SCHEDULE_EXACT) scheduledExact++;
                 else if (scheduleMode == AlarmScheduler.SCHEDULE_FALLBACK) scheduledFallback++;
+                if (scheduleMode == AlarmScheduler.SCHEDULE_EXACT || scheduleMode == AlarmScheduler.SCHEDULE_FALLBACK) {
+                    nextTriggerAt = Math.min(nextTriggerAt, AlarmScheduler.nextTrigger(reminder, now));
+                }
             }
             editor.putStringSet(AlarmScheduler.IDS, ids).apply();
 
@@ -348,6 +422,7 @@ public class RealUNativePlugin extends Plugin {
             result.put("scheduled", scheduledExact + scheduledFallback);
             result.put("scheduledExact", scheduledExact);
             result.put("scheduledFallback", scheduledFallback);
+            if (nextTriggerAt != Long.MAX_VALUE) result.put("nextTriggerAt", nextTriggerAt);
             call.resolve(result);
         } catch (Exception error) {
             call.reject("Could not synchronize reminder alarms.", error);
