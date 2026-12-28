@@ -4802,6 +4802,11 @@
               <span class="font-bold text-white truncate max-w-[210px]">${escapeHTML(scopeLabel)}</span>
             </div>
           </div>
+          <label for="txt-export-filename" class="block text-xs font-semibold text-slate-300">File name</label>
+          <div class="flex items-center gap-2">
+            <input id="txt-export-filename" type="text" maxlength="96" value="realyou-${escapeHTML(TODAY_STR)}" class="min-w-0 flex-1 rounded-xl bg-pulse-bg border border-pulse-border px-3 py-2.5 text-sm text-white outline-none focus:border-pulse-violetLight" />
+            <span class="text-xs text-slate-400">.txt</span>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="closeModal()" class="py-2.5 rounded-xl bg-pulse-card hover:bg-pulse-elevated border border-pulse-border text-xs font-bold text-white transition">Cancel</button>
             <button type="button" onclick="confirmTxtExportDownload()" class="text-white-force py-2.5 rounded-xl bg-pulse-violet hover:bg-pulse-violetLight text-xs font-bold transition">OK</button>
@@ -4811,16 +4816,18 @@
     }
 
     function confirmTxtExportDownload() {
+      const input = document.getElementById('txt-export-filename');
+      const filename = normalizeExportFilename(input?.value, `realyou-${TODAY_STR}`, 'txt');
       closeModal();
-      downloadTxtFile();
-      showToast(`Exported realyou-${TODAY_STR}.txt`, 'emerald');
+      downloadTxtFile(filename);
+      showToast(`Exported ${filename}`, 'emerald');
     }
 
-    function downloadTxtFile() {
+    function downloadTxtFile(filename = normalizeExportFilename(`realyou-${TODAY_STR}`, `realyou-${TODAY_STR}`, 'txt')) {
       state.exportActiveAction = 'txt';
       saveState();
       renderApp();
-      triggerDownload(`realyou-${TODAY_STR}.txt`, buildHumanReadableTxt(), 'text/plain;charset=utf-8');
+      triggerDownload(filename, buildHumanReadableTxt(), 'text/plain;charset=utf-8');
     }
 
     function downloadJsonBackup() {
@@ -4862,20 +4869,19 @@
       `;
     }
 
-    function normalizeJsonBackupFilename(value) {
-      const defaultName = `realyou-backup-${TODAY_STR}`;
+    function normalizeExportFilename(value, defaultName, extension) {
       const clean = String(value || '')
         .trim()
         .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
-        .replace(/\.json$/i, '')
+        .replace(new RegExp(`\\.${extension}$`, 'i'), '')
         .replace(/^\.+|\.+$/g, '')
         .slice(0, 96);
-      return `${clean || defaultName}.json`;
+      return `${clean || defaultName}.${extension}`;
     }
 
     async function confirmJsonBackupDownload() {
       const input = document.getElementById('json-backup-filename');
-      const filename = normalizeJsonBackupFilename(input?.value);
+      const filename = normalizeExportFilename(input?.value, `realyou-backup-${TODAY_STR}`, 'json');
       closeModal();
       const payload = buildBackupPayload();
       const content = JSON.stringify(payload, null, 2);
