@@ -1,0 +1,268 @@
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/inter-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/inter-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/inter-latin-800-normal.woff2') format('woff2');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+body {
+  background-color: #06080f;
+  color: #f8fafc;
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  padding: 0;
+}
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a3154;
+  border-radius: 9999px;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-sheet {
+  animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-fade {
+  animation: fadeIn 0.18s ease-out forwards;
+}
+
+/* Daylight Light Mode Overrides */
+html.light body {
+  background-color: #eef2f8;
+  color: #0f172a;
+}
+html.light #app-shell {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+html.light header,
+html.light nav {
+  background-color: rgba(255, 255, 255, 0.96);
+  border-color: #cbd5e1;
+}
+html.light #modal-root > div {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html.light .bg-pulse-surface {
+  background-color: #ffffff !important;
+}
+html.light .bg-pulse-card,
+html.light .bg-pulse-card\/65,
+html.light .bg-pulse-card\/70,
+html.light .bg-pulse-card\/90 {
+  background-color: #f1f5f9 !important;
+}
+html.light .bg-pulse-elevated,
+html.light .bg-pulse-elevated\/90 {
+  background-color: #e2e8f0 !important;
+}
+html.light .bg-pulse-bg,
+html.light .bg-pulse-bg\/40,
+html.light .bg-pulse-bg\/80 {
+  background-color: #eef2f8 !important;
+}
+html.light .border-pulse-border,
+html.light .border-pulse-border\/80,
+html.light .border-pulse-border\/70,
+html.light .border-pulse-border\/60,
+html.light .border-pulse-border\/50,
+html.light .border-pulse-border\/40 {
+  border-color: #cbd5e1 !important;
+}
+html.light .text-white {
+  color: #0f172a !important;
+}
+html.light .text-white-force,
+html.light .text-white-force * {
+  color: #ffffff !important;
+}
+html.light .picker-selected-item,
+html.light .picker-selected-item * {
+  color: #ffffff !important;
+}
+html.light .bg-pulse-violet,
+html.light .bg-pulse-violet .text-white,
+html.light .bg-pulse-violet.text-white,
+html.light .from-pulse-violet,
+html.light .from-pulse-violet .text-white,
+html.light .from-pulse-violet.text-white,
+html.light button[class*="bg-pulse-violet"],
+html.light button[class*="from-pulse-violet"] {
+  color: #ffffff !important;
+}
+html.light button[class*="bg-pulse-violet"] svg,
+html.light button[class*="from-pulse-violet"] svg,
+html.light .bg-pulse-violet svg,
+html.light .from-pulse-violet svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #1e293b !important;
+}
+html.light .text-slate-300,
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+html.light .text-rose-200 {
+  color: #b91c1c !important;
+  font-weight: 600;
+}
+html.light input,
+html.light textarea,
+html.light select {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+html.light textarea.borderless-answer-input {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+html.light textarea.borderless-answer-input:focus {
+  border-bottom-color: #7c3aed !important;
+}
+html.light #header-todo-badge {
+  color: #0f172a !important;
+}
+html.light header button[onclick="openToDoModal()"] {
+  background: linear-gradient(135deg, #7c3aed, #6366f1) !important;
+  border-color: #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(124, 58, 237, 0.35);
+}
+html.light header button[onclick="openToDoModal()"] #header-todo-badge {
+  background: #ffffff !important;
+  color: #5b21b6 !important;
+}
+html.light #nav-todo-badge {
+  color: #0f172a !important;
+}
+html.light .nav-btn.bg-pulse-violet\/20 {
+  background-color: #6d28d9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px -4px rgba(109, 40, 217, 0.45);
+}
+html.light .nav-btn.bg-pulse-violet\/20 span,
+html.light .nav-btn.bg-pulse-violet\/20 svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+/* Reminder & Settings toggle switches in Daylight Mode */
+html.light label.relative.inline-flex input:not(:checked) + div {
+  background-color: #cbd5e1 !important;
+  border-color: #94a3b8 !important;
+}
+html.light label.relative.inline-flex input:checked + div.peer-checked\:bg-pulse-emerald {
+  background-color: #10b981 !important;
+  border-color: #059669 !important;
+}
+html.light label.relative.inline-flex input:checked + div.peer-checked\:bg-pulse-violet {
+  background-color: #7c3aed !important;
+  border-color: #6d28d9 !important;
+}
+html.light label.relative.inline-flex input + div::after {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+}
+/* Daylight Mode: Reminder Edit Mode & Active Days Selection */
+html.light input[name="rem-mode"]:checked + div {
+  background-color: #6d28d9 !important;
+  border-color: #5b21b6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -2px rgba(109, 40, 217, 0.35);
+}
+html.light input[name="rem-days"]:checked + div {
+  background-color: #6d28d9 !important;
+  border-color: #5b21b6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(109, 40, 217, 0.32);
+}
+/* Daylight Mode: Questionnaire bell icon visibility */
+html.light button[aria-label="Set Reminder"],
+html.light button[aria-label="Reminder On"],
+html.light button[aria-label="Reminder Off"] {
+  color: #0f172a !important;
+}
+html.light button[aria-label="Set Reminder"] svg,
+html.light button[aria-label="Reminder On"] svg,
+html.light button[aria-label="Reminder Off"] svg {
+  color: #0f172a !important;
+  stroke: #0f172a !important;
+}
+
+/* Explicit Text Size overrides for Responses tab (which uses fixed px classes) */
+html[data-font-scale="small"] #responses-tab-root .text-\[14px\],
+html[data-font-scale="small"] #responses-tab-root .text-\[15px\] {
+  font-size: 12px !important;
+}
+html[data-font-scale="small"] #responses-tab-root .text-\[13px\] {
+  font-size: 11px !important;
+}
+html[data-font-scale="large"] #responses-tab-root .text-\[14px\],
+html[data-font-scale="large"] #responses-tab-root .text-\[15px\] {
+  font-size: 17px !important;
+}
+html[data-font-scale="large"] #responses-tab-root .text-\[13px\] {
+  font-size: 15px !important;
+}
