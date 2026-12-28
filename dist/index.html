@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <script type="module" crossorigin src="./assets/index-BIhpGcAg.js"></script>
+  <script type="module" crossorigin src="./assets/index-52ii5_QT.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/style-B9LqfA9X.css">
 </head>
 <body class="min-h-screen flex items-center justify-center sm:py-6">
@@ -3449,7 +3449,13 @@
       showToast(`Saved ${mode === 'interval' ? 'Interval' : 'Fixed Time'} schedule for "${q.title}"`, 'emerald');
     }
 
-    function testNativeBridge() {
+    async function testNativeBridge() {
+      const bridge = window.RealUNative;
+      if (!bridge || typeof bridge.syncAlarms !== 'function') {
+        showToast('Native alarm sync is available in the Android app; web preview is unchanged.', 'amber');
+        return;
+      }
+
       const activeAlarms = state.questionnaires.filter(q => !q.paused && q.reminder.enabled).length;
       const payload = JSON.stringify({
         ringDurationSeconds: 30,
@@ -3458,11 +3464,25 @@
         questionnaires: state.questionnaires
       });
       try {
-        if (window.RealUNative && typeof window.RealUNative.syncAlarms === 'function') {
-          window.RealUNative.syncAlarms(payload);
+        const exactPermission = await bridge.checkExactAlarmPermission();
+        if (!exactPermission?.granted) {
+          await bridge.requestExactAlarmPermission();
+          showToast('Allow exact alarms in Android Settings, then tap Sync Alarms again.', 'amber');
+          return;
         }
-      } catch (e) {}
-      showToast(`RealUNative synced ${activeAlarms} exact AlarmManager schedules`, 'emerald');
+
+        const notificationPermission = await bridge.requestNotificationPermission();
+        if (notificationPermission && notificationPermission.granted === false) {
+          showToast('Allow notifications to receive reminder alerts.', 'amber');
+          return;
+        }
+
+        const result = await bridge.syncAlarms(payload);
+        const scheduled = Number.isFinite(result?.scheduled) ? result.scheduled : activeAlarms;
+        showToast(`RealUNative scheduled ${scheduled} exact Android alarms`, 'emerald');
+      } catch (error) {
+        showToast('Could not sync Android alarms. Check permissions and try again.', 'rose');
+      }
     }
 
     // =========================================================================
