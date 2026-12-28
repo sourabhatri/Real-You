@@ -88,6 +88,16 @@ public class RealUNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void consumeAlarmOpen(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
+        String id = prefs.getString("pending_open_questionnaire", "");
+        if (!id.isEmpty()) prefs.edit().remove("pending_open_questionnaire").apply();
+        JSObject result = new JSObject();
+        result.put("questionnaireId", id);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void checkExactAlarmPermission(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
@@ -427,8 +437,12 @@ public class RealUNativePlugin extends Plugin {
                 "nativeUri", customRingtone.optString("contentUri", customRingtone.optString("uri", customRingtone.optString("fileUri", customRingtone.optString("previewUrl", ""))))
             );
             if (!ringtoneUri.startsWith("content://") && !ringtoneUri.startsWith("android.resource://") && !ringtoneUri.startsWith("file://")) ringtoneUri = "";
-
             Context context = getContext();
+            if (ringtoneUri.startsWith("content://")) {
+                try { context.getContentResolver().takePersistableUriPermission(Uri.parse(ringtoneUri), Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch (SecurityException ignored) { /* The app-owned ringtone copy remains the normal path. */ }
+            }
+
             SharedPreferences prefs = context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
             Set<String> oldIds = new HashSet<>(prefs.getStringSet(AlarmScheduler.IDS, new HashSet<>()));
             for (String id : oldIds) AlarmScheduler.cancel(context, id);

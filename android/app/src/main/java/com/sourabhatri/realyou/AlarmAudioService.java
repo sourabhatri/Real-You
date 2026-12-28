@@ -22,7 +22,7 @@ import androidx.core.app.NotificationCompat;
 public class AlarmAudioService extends Service {
     static final String ACTION_START = "com.sourabhatri.realyou.ALARM_AUDIO_START";
     static final String ACTION_STOP = "com.sourabhatri.realyou.ALARM_AUDIO_STOP";
-    static final String CHANNEL = "realyou_alarm_audio_v1";
+    static final String CHANNEL = "realyou_alarm_audio_v2";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private ToneGenerator tone;
@@ -84,12 +84,12 @@ public class AlarmAudioService extends Service {
 
     private void playFallback() {
         try {
-            if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-            tone.startTone(ToneGenerator.TONE_PROP_ACK, 900);
+            if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_ALARM, 55);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 900);
             toneLoop = new Runnable() {
                 @Override public void run() {
                     if (tone == null) return;
-                    tone.startTone(ToneGenerator.TONE_PROP_ACK, 900);
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 900);
                     handler.postDelayed(this, 1_200L);
                 }
             };
@@ -112,7 +112,10 @@ public class AlarmAudioService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null && manager.getNotificationChannel(CHANNEL) == null)
-                manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Active RealYou alarms", NotificationManager.IMPORTANCE_LOW));
+                NotificationChannel channel = new NotificationChannel(CHANNEL, "Active RealYou alarms", NotificationManager.IMPORTANCE_HIGH);
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+                manager.createNotificationChannel(channel);
         }
     }
 

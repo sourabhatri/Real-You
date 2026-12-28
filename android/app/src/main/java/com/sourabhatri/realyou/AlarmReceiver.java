@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -40,7 +41,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         ensureChannel(context);
         Intent openIntent = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         openIntent.setData(android.net.Uri.parse("realyou://open/" + android.net.Uri.encode(id)));
-        openIntent.putExtra("questionnaireId", id);
+        openIntent.putExtra("questionnaireId", id).putExtra("openFromAlarm", true);
         PendingIntent openPending = PendingIntent.getActivity(context, notificationId, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent snoozePending = PendingIntent.getBroadcast(context, notificationId * 3 + 2,
@@ -48,7 +49,8 @@ public class AlarmReceiver extends BroadcastReceiver {
         PendingIntent dismissPending = PendingIntent.getBroadcast(context, notificationId * 3 + 3,
             actionIntent(context, ACTION_DISMISS, id, title, ringtoneId, ringtoneUri), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent fullScreen = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        fullScreen.putExtra("questionnaireId", id);
+        fullScreen.setData(android.net.Uri.parse("realyou://fullscreen/" + android.net.Uri.encode(id)));
+        fullScreen.putExtra("questionnaireId", id).putExtra("alarmFullscreen", true);
         PendingIntent fullScreenPending = PendingIntent.getActivity(context, notificationId,
             fullScreen, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_ID)
@@ -64,10 +66,18 @@ public class AlarmReceiver extends BroadcastReceiver {
         Intent audio = new Intent(context, AlarmAudioService.class).setAction(AlarmAudioService.ACTION_START)
             .putExtra("notificationId", notificationId).putExtra("questionnaireTitle", title)
             .putExtra("ringtoneId", ringtoneId).putExtra("ringtoneUri", ringtoneUri);
+        PowerManager.WakeLock wakeLock = null;
         try {
+            PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            if (power != null) {
+                wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RealYou:AlarmReceiver");
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire(10_000L);
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(audio);
             else context.startService(audio);
         } catch (RuntimeException ignored) {}
+        finally { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
 
         if (!intent.getBooleanExtra("isSnooze", false)) {
             try {

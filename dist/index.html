@@ -8,7 +8,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <script type="module" crossorigin src="./assets/index-BPZ6VlxW.js"></script>
+  <script type="module" crossorigin src="./assets/index-CFUjH4rk.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/style-B9LqfA9X.css">
 </head>
 <body class="min-h-screen flex items-center justify-center sm:py-6">
@@ -151,6 +151,7 @@
     };
 
     let state = loadState();
+    const navigationStack = [];
     let isTodoFormOpen = false;
     let draftTodoTasks = [''];
     const APP_VERSION = 'v1.0.0';
@@ -335,6 +336,7 @@
     // 3. NAVIGATION & ROUTER
     // =========================================================================
     function switchTab(tab) {
+      if (state.activeTab !== tab) navigationStack.push(state.activeTab);
       state.activeTab = tab;
       if (tab !== 'questionnaires') {
         state.editingQuestionnaireId = null;
@@ -343,12 +345,59 @@
       renderApp();
     }
 
-    window.addEventListener('popstate', () => {
+    function handleNativeBack() {
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot && !modalRoot.classList.contains('hidden')) {
+        closeModal();
+        return true;
+      }
       if (state.activeTab === 'questionnaires' && state.editingQuestionnaireId) {
         state.editingQuestionnaireId = null;
         saveState();
         renderApp();
+        return true;
       }
+      if (state.activeTab === 'calendar' && state.calendarView === 'year') {
+        state.calendarView = 'month';
+        saveState();
+        renderApp();
+        return true;
+      }
+      if (navigationStack.length) {
+        state.activeTab = navigationStack.pop();
+        state.editingQuestionnaireId = null;
+        saveState();
+        renderApp();
+        return true;
+      }
+      return false;
+    }
+
+    window.__realyouHandleNativeBack = handleNativeBack;
+
+    window.__realyouOpenQuestionnaireFromAlarm = (id) => {
+      if (!id || !state.questionnaires.some(q => q.id === id)) return false;
+      closeModal();
+      navigationStack.length = 0;
+      state.activeTab = 'questionnaires';
+      state.editingQuestionnaireId = id;
+      saveState();
+      renderApp();
+      return true;
+    };
+
+    async function consumePendingAlarmOpen() {
+      if (!window.RealUNative || typeof window.RealUNative.consumeAlarmOpen !== 'function') return;
+      try {
+        const pending = await window.RealUNative.consumeAlarmOpen();
+        if (pending?.questionnaireId) window.__realyouOpenQuestionnaireFromAlarm(pending.questionnaireId);
+      } catch (error) {
+        showToast(`Could not open the reminder questionnaire: ${error?.message || 'try opening it from Questions.'}`, 'rose');
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') consumePendingAlarmOpen();
     });
 
     function renderApp() {
@@ -1132,6 +1181,8 @@
               ${bridgeAvailable ? 'LIVE' : 'SAFE'}
             </span>
           </div>
+
+          <p class="px-1 text-[11px] leading-relaxed text-slate-400">If reminders are delayed while the phone is locked, open Android App info → Battery and allow RealYou unrestricted background use. Some manufacturers apply extra battery limits.</p>
 
           <button onclick="testNativeBridge()" class="w-full py-3 rounded-2xl bg-pulse-card hover:bg-pulse-elevated border border-pulse-border text-xs font-bold text-white transition active:scale-[0.99]">
             Sync & Test Reminder Alert
@@ -2214,9 +2265,6 @@
 
     function openQuestionnaireCheckInView(id) {
       state.editingQuestionnaireId = id;
-      try {
-        history.pushState({ realuQuestionnaire: id }, '');
-      } catch (e) {}
       saveState();
       renderApp();
     }
@@ -4828,6 +4876,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
+      consumePendingAlarmOpen();
       if (window.RealUNative && typeof window.RealUNative.checkAlarmPermissions === 'function') {
         setTimeout(async () => {
           try {

@@ -5,6 +5,7 @@ if (Capacitor.isNativePlatform() && !window.RealUNative) {
   const nativePlugin = registerPlugin('RealUNative');
   window.RealUNative = {
     saveAutoBackup: (payload) => nativePlugin.saveAutoBackup({ payload }),
+    consumeAlarmOpen: () => nativePlugin.consumeAlarmOpen(),
     syncAlarms: (payload) => nativePlugin.syncAlarms({ payload }),
     checkExactAlarmPermission: () => nativePlugin.checkExactAlarmPermission(),
     checkAlarmPermissions: () => nativePlugin.checkAlarmPermissions(),
