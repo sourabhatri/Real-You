@@ -43,6 +43,11 @@
     <!-- Main Scrollable Viewport -->
     <main id="main-content" class="flex-1 overflow-y-auto pb-24 px-4 pt-3.5 space-y-4"></main>
 
+    <div id="alarm-audio-banner" class="hidden absolute bottom-24 left-3 right-3 z-30 rounded-2xl border border-pulse-amber/50 bg-pulse-card/95 px-3.5 py-3 shadow-xl backdrop-blur-md flex items-center justify-between gap-3">
+      <p class="text-xs font-semibold text-white">A RealYou reminder is ringing</p>
+      <button type="button" onclick="stopAlarmAudioNow()" class="shrink-0 rounded-xl bg-pulse-amber px-3 py-2 text-xs font-extrabold text-slate-950">Stop sound</button>
+    </div>
+
     <!-- Toast Notification Banner -->
     <div id="toast-container" class="pointer-events-none fixed sm:absolute bottom-20 left-4 right-4 z-50 flex flex-col items-center gap-2"></div>
 
@@ -376,6 +381,7 @@
 
     window.__realyouOpenQuestionnaireFromAlarm = (id) => {
       if (!id || !state.questionnaires.some(q => q.id === id)) return false;
+      stopAlarmAudioNow();
       closeModal();
       navigationStack.length = 0;
       state.activeTab = 'questionnaires';
@@ -384,6 +390,26 @@
       renderApp();
       return true;
     };
+
+    async function refreshAlarmAudioBanner() {
+      const banner = document.getElementById('alarm-audio-banner');
+      if (!banner || !window.RealUNative || typeof window.RealUNative.checkAlarmAudioActive !== 'function') return;
+      try {
+        const status = await window.RealUNative.checkAlarmAudioActive();
+        banner.classList.toggle('hidden', !status?.active);
+      } catch (e) { banner.classList.add('hidden'); }
+    }
+
+    async function stopAlarmAudioNow() {
+      if (!window.RealUNative || typeof window.RealUNative.stopAlarmAudio !== 'function') return;
+      try {
+        await window.RealUNative.stopAlarmAudio();
+        const banner = document.getElementById('alarm-audio-banner');
+        if (banner) banner.classList.add('hidden');
+      } catch (error) {
+        showToast(`Could not stop reminder sound: ${error?.message || 'try Dismiss on the notification.'}`, 'rose');
+      }
+    }
 
     async function consumePendingAlarmOpen() {
       if (!window.RealUNative || typeof window.RealUNative.consumeAlarmOpen !== 'function') return;
@@ -425,6 +451,7 @@
       }
 
       applyAppearanceSettings();
+      refreshAlarmAudioBanner();
     }
 
     function applyAppearanceSettings() {
@@ -2263,6 +2290,7 @@
     }
 
     function openQuestionnaireCheckInView(id) {
+      stopAlarmAudioNow();
       state.editingQuestionnaireId = id;
       saveState();
       renderApp();
@@ -2385,6 +2413,7 @@
     function openCheckInModal(questionnaireId, targetDate = null, missedSlotId = null) {
       const qGroup = state.questionnaires.find(q => q.id === questionnaireId);
       if (!qGroup) return;
+      stopAlarmAudioNow();
       const logDate = targetDate || state.selectedDate || TODAY_STR;
 
       const root = document.getElementById('modal-root');
@@ -4875,6 +4904,9 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
+      setInterval(() => {
+        if (document.visibilityState === 'visible') refreshAlarmAudioBanner();
+      }, 2000);
       consumePendingAlarmOpen();
       if (window.RealUNative && typeof window.RealUNative.checkAlarmPermissions === 'function') {
         setTimeout(async () => {

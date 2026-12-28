@@ -94,12 +94,7 @@ final class AlarmScheduler {
         );
         boolean canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms();
         if (canUseExact) {
-            Intent showIntent = new Intent(context, MainActivity.class)
-                .setData(android.net.Uri.parse("realyou://alarm-clock/" + android.net.Uri.encode(id)))
-                .putExtra("questionnaireId", id).putExtra("alarmFullscreen", true);
-            PendingIntent showPending = PendingIntent.getActivity(context, requestCode(context, id), showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPending), pending);
+            alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, null), pending);
             return SCHEDULE_EXACT;
         }
         if (!allowInexactFallback) return SCHEDULE_EXACT_PERMISSION_DENIED;

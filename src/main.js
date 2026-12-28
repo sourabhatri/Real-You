@@ -6,6 +6,8 @@ if (Capacitor.isNativePlatform() && !window.RealUNative) {
   window.RealUNative = {
     saveAutoBackup: (payload) => nativePlugin.saveAutoBackup({ payload }),
     consumeAlarmOpen: () => nativePlugin.consumeAlarmOpen(),
+    checkAlarmAudioActive: () => nativePlugin.checkAlarmAudioActive(),
+    stopAlarmAudio: () => nativePlugin.stopAlarmAudio(),
     syncAlarms: (payload) => nativePlugin.syncAlarms({ payload }),
     checkExactAlarmPermission: () => nativePlugin.checkExactAlarmPermission(),
     checkAlarmPermissions: () => nativePlugin.checkAlarmPermissions(),

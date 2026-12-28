@@ -98,6 +98,25 @@ public class RealUNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void stopAlarmAudio(PluginCall call) {
+        try {
+            AlarmAudioService.requestStop(getContext());
+            JSObject result = new JSObject();
+            result.put("stopped", true);
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not stop the active reminder sound.", error);
+        }
+    }
+
+    @PluginMethod
+    public void checkAlarmAudioActive(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("active", AlarmAudioService.isActive(getContext()));
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void checkExactAlarmPermission(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S

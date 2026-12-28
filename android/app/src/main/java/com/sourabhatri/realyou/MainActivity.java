@@ -2,8 +2,6 @@ package com.sourabhatri.realyou;
 
 import android.os.Bundle;
 import android.content.Intent;
-import android.os.Build;
-import android.view.WindowManager;
 import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
@@ -36,19 +34,11 @@ public class MainActivity extends BridgeActivity {
     private void handleAlarmIntent(Intent intent) {
         if (intent != null && intent.hasExtra("questionnaireId")) {
             String id = intent.getStringExtra("questionnaireId");
-            if (intent.getBooleanExtra("alarmFullscreen", false)) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    setShowWhenLocked(true);
-                    setTurnScreenOn(true);
-                } else {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-                }
-            }
             getSharedPreferences("realyou_alarm_schedules", MODE_PRIVATE).edit()
                 .putString("pending_open_questionnaire", id).apply();
             if (intent.getBooleanExtra("openFromAlarm", false)) {
                 NotificationManagerCompat.from(this).cancel(AlarmScheduler.requestCode(this, id));
-                stopService(new Intent(this, AlarmAudioService.class).setAction(AlarmAudioService.ACTION_STOP));
+                AlarmAudioService.requestStop(this);
             }
             if (getBridge() != null && getBridge().getWebView() != null) {
                 String js = "(window.__realyouOpenQuestionnaireFromAlarm ? window.__realyouOpenQuestionnaireFromAlarm(" + org.json.JSONObject.quote(id) + ") : false)";

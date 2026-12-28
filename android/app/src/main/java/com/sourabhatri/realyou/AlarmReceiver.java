@@ -26,13 +26,13 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (id == null) return;
         int notificationId = AlarmScheduler.requestCode(context, id);
         if (ACTION_SNOOZE.equals(intent.getAction())) {
-            stopAudio(context, notificationId); dismiss(context, notificationId);
+            stopAudio(context); dismiss(context, notificationId);
             AlarmScheduler.scheduleSnooze(context, id, intent.getStringExtra("questionnaireTitle"),
                 intent.getStringExtra("ringtoneId"), intent.getStringExtra("ringtoneUri"));
             return;
         }
         if (ACTION_DISMISS.equals(intent.getAction())) {
-            stopAudio(context, notificationId); dismiss(context, notificationId); return;
+            stopAudio(context); dismiss(context, notificationId); return;
         }
         String title = intent.getStringExtra("questionnaireTitle");
         if (title == null) title = "RealYou reminder";
@@ -48,15 +48,10 @@ public class AlarmReceiver extends BroadcastReceiver {
             actionIntent(context, ACTION_SNOOZE, id, title, ringtoneId, ringtoneUri), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent dismissPending = PendingIntent.getBroadcast(context, notificationId * 3 + 3,
             actionIntent(context, ACTION_DISMISS, id, title, ringtoneId, ringtoneUri), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Intent fullScreen = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        fullScreen.setData(android.net.Uri.parse("realyou://fullscreen/" + android.net.Uri.encode(id)));
-        fullScreen.putExtra("questionnaireId", id).putExtra("alarmFullscreen", true);
-        PendingIntent fullScreenPending = PendingIntent.getActivity(context, notificationId,
-            fullScreen, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("RealYou reminder")
             .setContentText(title).setStyle(new NotificationCompat.BigTextStyle().bigText("It's time to check in: " + title))
-            .setContentIntent(openPending).setFullScreenIntent(fullScreenPending, true)
+            .setContentIntent(openPending)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(false).setOngoing(true)
             .addAction(0, "Snooze (5 min)", snoozePending).addAction(0, "Dismiss", dismissPending).build();
@@ -65,7 +60,8 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         Intent audio = new Intent(context, AlarmAudioService.class).setAction(AlarmAudioService.ACTION_START)
             .putExtra("notificationId", notificationId).putExtra("questionnaireTitle", title)
-            .putExtra("ringtoneId", ringtoneId).putExtra("ringtoneUri", ringtoneUri);
+            .putExtra("ringtoneId", ringtoneId).putExtra("ringtoneUri", ringtoneUri)
+            .putExtra("alarmNotification", notification);
         PowerManager.WakeLock wakeLock = null;
         try {
             PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -99,8 +95,8 @@ public class AlarmReceiver extends BroadcastReceiver {
             .putExtra("ringtoneId", ringtoneId).putExtra("ringtoneUri", ringtoneUri);
     }
 
-    private static void stopAudio(Context context, int notificationId) {
-        context.stopService(new Intent(context, AlarmAudioService.class).setAction(AlarmAudioService.ACTION_STOP).putExtra("notificationId", notificationId));
+    private static void stopAudio(Context context) {
+        AlarmAudioService.requestStop(context);
     }
     private static void dismiss(Context context, int notificationId) { NotificationManagerCompat.from(context).cancel(notificationId); }
     private static void ensureChannel(Context context) {
