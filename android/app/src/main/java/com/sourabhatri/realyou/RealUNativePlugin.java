@@ -70,6 +70,24 @@ public class RealUNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void saveRingtone(PluginCall call) {
+        try {
+            String encoded = call.getString("base64", "");
+            String name = call.getString("name", "realyou-ringtone").replaceAll("[^A-Za-z0-9._-]", "_");
+            int comma = encoded.indexOf(',');
+            if (comma >= 0) encoded = encoded.substring(comma + 1);
+            byte[] bytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT);
+            File directory = new File(getContext().getFilesDir(), "ringtones");
+            if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Ringtone storage unavailable.");
+            File file = new File(directory, Integer.toHexString(name.hashCode()) + "_" + name);
+            try (FileOutputStream stream = new FileOutputStream(file, false)) { stream.write(bytes); }
+            JSObject result = new JSObject();
+            result.put("uri", Uri.fromFile(file).toString());
+            call.resolve(result);
+        } catch (Exception error) { call.reject("Could not keep the selected ringtone on this device.", error); }
+    }
+
+    @PluginMethod
     public void checkExactAlarmPermission(PluginCall call) {
         AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
         boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
@@ -126,15 +144,21 @@ public class RealUNativePlugin extends Plugin {
 
     @PluginMethod
     public void requestExactAlarmPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Intent settings = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                Uri.parse("package:" + getContext().getPackageName()));
-            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getActivity().startActivity(settings);
+        try {
+            boolean opened = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent settings = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(settings);
+                opened = true;
+            }
+            JSObject result = new JSObject();
+            result.put("openedSettings", opened);
+            result.put("granted", hasExactAlarmAccess());
+            call.resolve(result);
+        } catch (Exception error) {
+            call.reject("Could not open Alarms & reminders settings.", error);
         }
-        JSObject result = new JSObject();
-        result.put("openedSettings", true);
-        call.resolve(result);
     }
 
     @PluginMethod
@@ -197,13 +221,23 @@ public class RealUNativePlugin extends Plugin {
 
     @PluginMethod
     public void requestNotificationPermission(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications").toString().equals("granted")) {
+        if (Build.VERSION.SDK_INT < 33) {
             JSObject result = new JSObject();
-            result.put("granted", true);
+            result.put("granted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
             call.resolve(result);
             return;
         }
-        requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+        try {
+            if (getPermissionState("notifications").toString().equals("granted")) {
+                JSObject result = new JSObject();
+                result.put("granted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+                call.resolve(result);
+                return;
+            }
+            requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+        } catch (Exception error) {
+            call.reject("Could not request Android notification permission.", error);
+        }
     }
 
     @PluginMethod
@@ -355,8 +389,15 @@ public class RealUNativePlugin extends Plugin {
     @PermissionCallback
     private void notificationPermissionCallback(PluginCall call) {
         JSObject result = new JSObject();
-        result.put("granted", getPermissionState("notifications").toString().equals("granted"));
+        boolean runtimeGranted = getPermissionState("notifications").toString().equals("granted");
+        result.put("granted", runtimeGranted && NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        result.put("runtimeGranted", runtimeGranted);
         call.resolve(result);
+    }
+
+    private boolean hasExactAlarmAccess() {
+        AlarmManager manager = (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || (manager != null && manager.canScheduleExactAlarms());
     }
 
     @PluginMethod
@@ -383,16 +424,17 @@ public class RealUNativePlugin extends Plugin {
             String ringtoneId = payload.optString("ringtoneId", "gentle_marimba");
             JSONObject customRingtone = payload.optJSONObject("customRingtone");
             String ringtoneUri = customRingtone == null ? "" : customRingtone.optString(
-                "contentUri", customRingtone.optString("uri", customRingtone.optString("fileUri", customRingtone.optString("previewUrl", "")))
+                "nativeUri", customRingtone.optString("contentUri", customRingtone.optString("uri", customRingtone.optString("fileUri", customRingtone.optString("previewUrl", ""))))
             );
-            if (!ringtoneUri.startsWith("content://") && !ringtoneUri.startsWith("android.resource://")) ringtoneUri = "";
+            if (!ringtoneUri.startsWith("content://") && !ringtoneUri.startsWith("android.resource://") && !ringtoneUri.startsWith("file://")) ringtoneUri = "";
 
             Context context = getContext();
             SharedPreferences prefs = context.getSharedPreferences(AlarmScheduler.PREFS, Context.MODE_PRIVATE);
             Set<String> oldIds = new HashSet<>(prefs.getStringSet(AlarmScheduler.IDS, new HashSet<>()));
             for (String id : oldIds) AlarmScheduler.cancel(context, id);
 
-            SharedPreferences.Editor editor = prefs.edit().clear();
+            SharedPreferences.Editor editor = prefs.edit();
+            for (String oldId : oldIds) editor.remove(AlarmScheduler.scheduleKey(oldId));
             HashSet<String> ids = new HashSet<>();
             long now = System.currentTimeMillis();
             int scheduledExact = 0;

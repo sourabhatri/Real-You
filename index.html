@@ -140,203 +140,13 @@
         customRingtone: null
       },
 
-      questionnaires: [
-        {
-          id: 'q_daily_habits',
-          title: 'Daily habits',
-          description: 'Track wake-up consistency, hydration, deep work blocks, and physical movement patterns.',
-          createdAt: '30/11/2026',
-          paused: false,
-          reminder: {
-            enabled: true,
-            mode: 'fixed',
-            time: '08:30',
-            intervalMinutes: 120,
-            startTime: '08:00',
-            endTime: '20:00',
-            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-          },
-          questions: [
-            { id: 'qh1', text: 'What time did you wake up today?', type: 'text', options: [] },
-            { id: 'qh2', text: 'Did you complete 30 mins of exercise or walk?', type: 'yesno', options: ['Yes', 'No'] },
-            { id: 'qh3', text: 'Current morning energy level?', type: 'mcq', options: ['High & Focused', 'Moderate / Steady', 'Low / Groggy'] },
-            { id: 'qh4', text: 'Drank 500ml water before caffeine?', type: 'yesno', options: ['Yes', 'No'] },
-            { id: 'qh5', text: 'Top priority habit to protect today?', type: 'text', options: [] }
-          ]
-        },
-        {
-          id: 'q_day_highlights',
-          title: 'Day highlights',
-          description: 'Record how the day went, emotional triggers noticed, and one small tweak for tomorrow.',
-          createdAt: '30/11/2026',
-          paused: false,
-          reminder: {
-            enabled: true,
-            mode: 'fixed',
-            time: '21:30',
-            intervalMinutes: 180,
-            startTime: '09:00',
-            endTime: '21:00',
-            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-          },
-          questions: [
-            { id: 'qd1', text: 'What gave you the most energy today?', type: 'text', options: [] },
-            { id: 'qd2', text: 'Overall emotional state today?', type: 'mcq', options: ['Calm & Content', 'Productive / Driven', 'Stressed / Distracted', 'Tired'] },
-            { id: 'qd3', text: 'Did you avoid late-night doomscrolling?', type: 'yesno', options: ['Yes', 'No'] }
-          ]
-        },
-        {
-          id: 'q_tomorrows_plan',
-          title: "Tomorrow's plan",
-          description: 'Nightly wind-down check to lock in tomorrow’s single non-negotiable action.',
-          createdAt: '01/12/2026',
-          paused: false,
-          reminder: {
-            enabled: true,
-            mode: 'interval',
-            time: '22:15',
-            intervalMinutes: 120,
-            startTime: '18:00',
-            endTime: '22:00',
-            days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sun']
-          },
-          questions: [
-            { id: 'qt1', text: 'One non-negotiable task for tomorrow morning?', type: 'text', options: [] },
-            { id: 'qt2', text: 'Is your workspace & clothes ready for tomorrow?', type: 'yesno', options: ['Yes', 'No'] }
-          ]
-        }
-      ],
+      questionnaires: [],
 
-      logs: [
-        {
-          id: 'log_26_1',
-          date: '2026-12-26',
-          time: '08:15 AM',
-          hour: 8,
-          questionnaireId: 'q_daily_habits',
-          questionnaireTitle: 'Daily habits',
-          answers: [
-            { question: 'What time did you wake up today?', answer: '06:45 AM without snoozing' },
-            { question: 'Did you complete 30 mins of exercise or walk?', answer: 'Yes' },
-            { question: 'Current morning energy level?', answer: 'High & Focused' },
-            { question: 'Drank 500ml water before caffeine?', answer: 'Yes' },
-            { question: 'Top priority habit to protect today?', answer: '90-min deep work before checking messages' }
-          ]
-        },
-        {
-          id: 'log_25_1',
-          date: '2026-12-25',
-          time: '08:40 AM',
-          hour: 8,
-          questionnaireId: 'q_daily_habits',
-          questionnaireTitle: 'Daily habits',
-          answers: [
-            { question: 'What time did you wake up today?', answer: '07:15 AM' },
-            { question: 'Did you complete 30 mins of exercise or walk?', answer: 'Yes' },
-            { question: 'Current morning energy level?', answer: 'Moderate / Steady' },
-            { question: 'Drank 500ml water before caffeine?', answer: 'Yes' },
-            { question: 'Top priority habit to protect today?', answer: 'Stay hydrated and take an evening walk' }
-          ]
-        },
-        {
-          id: 'log_25_2',
-          date: '2026-12-25',
-          time: '09:35 PM',
-          hour: 21,
-          questionnaireId: 'q_day_highlights',
-          questionnaireTitle: 'Day highlights',
-          answers: [
-            { question: 'What gave you the most energy today?', answer: 'Long outdoor walk and zero afternoon sugar' },
-            { question: 'Overall emotional state today?', answer: 'Calm & Content' },
-            { question: 'Did you avoid late-night doomscrolling?', answer: 'Yes' }
-          ]
-        },
-        {
-          id: 'log_25_3',
-          date: '2026-12-25',
-          time: '10:20 PM',
-          hour: 22,
-          questionnaireId: 'q_tomorrows_plan',
-          questionnaireTitle: "Tomorrow's plan",
-          answers: [
-            { question: 'One non-negotiable task for tomorrow morning?', answer: 'Review weekly habit patterns & finish UI prototype' },
-            { question: 'Is your workspace & clothes ready for tomorrow?', answer: 'Yes' }
-          ]
-        },
-        {
-          id: 'log_24_1',
-          date: '2026-12-24',
-          time: '09:05 AM',
-          hour: 9,
-          questionnaireId: 'q_daily_habits',
-          questionnaireTitle: 'Daily habits',
-          answers: [
-            { question: 'What time did you wake up today?', answer: '07:50 AM (slept late)' },
-            { question: 'Did you complete 30 mins of exercise or walk?', answer: 'No' },
-            { question: 'Current morning energy level?', answer: 'Low / Groggy' },
-            { question: 'Drank 500ml water before caffeine?', answer: 'No' },
-            { question: 'Top priority habit to protect today?', answer: 'Get to bed before 11 PM tonight' }
-          ]
-        },
-        {
-          id: 'log_24_2',
-          date: '2026-12-24',
-          time: '09:45 PM',
-          hour: 21,
-          questionnaireId: 'q_day_highlights',
-          questionnaireTitle: 'Day highlights',
-          answers: [
-            { question: 'What gave you the most energy today?', answer: 'Evening journaling cleared my head' },
-            { question: 'Overall emotional state today?', answer: 'Tired' },
-            { question: 'Did you avoid late-night doomscrolling?', answer: 'Yes' }
-          ]
-        },
-        {
-          id: 'log_22_1',
-          date: '2026-12-22',
-          time: '08:10 AM',
-          hour: 8,
-          questionnaireId: 'q_daily_habits',
-          questionnaireTitle: 'Daily habits',
-          answers: [
-            { question: 'What time did you wake up today?', answer: '06:30 AM' },
-            { question: 'Did you complete 30 mins of exercise or walk?', answer: 'Yes' },
-            { question: 'Current morning energy level?', answer: 'High & Focused' },
-            { question: 'Drank 500ml water before caffeine?', answer: 'Yes' },
-            { question: 'Top priority habit to protect today?', answer: 'Finish API documentation' }
-          ]
-        },
-        {
-          id: 'log_18_1',
-          date: '2026-12-18',
-          time: '08:20 AM',
-          hour: 8,
-          questionnaireId: 'q_daily_habits',
-          questionnaireTitle: 'Daily habits',
-          answers: [
-            { question: 'What time did you wake up today?', answer: '06:50 AM' },
-            { question: 'Did you complete 30 mins of exercise or walk?', answer: 'Yes' },
-            { question: 'Current morning energy level?', answer: 'Moderate / Steady' },
-            { question: 'Drank 500ml water before caffeine?', answer: 'Yes' },
-            { question: 'Top priority habit to protect today?', answer: 'No phone during meals' }
-          ]
-        }
-      ],
+      logs: [],
 
-      missedSlots: [
-        { id: 'm_24_3', date: '2026-12-24', time: '10:15 PM', hour: 22, questionnaireId: 'q_tomorrows_plan', questionnaireTitle: "Tomorrow's plan" },
-        { id: 'm_23_1', date: '2026-12-23', time: '08:30 AM', hour: 8, questionnaireId: 'q_daily_habits', questionnaireTitle: 'Daily habits' },
-        { id: 'm_20_2', date: '2026-12-20', time: '09:30 PM', hour: 21, questionnaireId: 'q_day_highlights', questionnaireTitle: 'Day highlights' }
-      ],
+      missedSlots: [],
 
-      todos: [
-        { id: 'td_1', title: 'Wake up at 6:30 AM & drink 500ml water first', targetDate: '2026-12-27', done: false, status: 'pending' },
-        { id: 'td_2', title: 'Complete 45-min morning strength & mobility session', targetDate: '2026-12-27', done: false, status: 'pending' },
-        { id: 'td_3', title: 'Review last 7 days of energy & sleep logs', targetDate: '2026-12-26', done: true, status: 'done' },
-        { id: 'td_4', title: 'No phone 45 mins before bed tonight', targetDate: '2026-12-26', done: false, status: 'pending' },
-        { id: 'td_5', title: '30-minute evening walk without podcasts', targetDate: '2026-12-25', done: true, status: 'done' },
-        { id: 'td_6', title: 'Sleep before 11:00 PM', targetDate: '2026-12-24', done: false, status: 'missed' }
-      ]
+      todos: []
     };
 
     let state = loadState();
@@ -1169,7 +979,7 @@
       } catch (e) {}
     }
 
-    function handleCustomRingtoneUpload(event) {
+    async function handleCustomRingtoneUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
 
@@ -1186,6 +996,20 @@
         previewUrl: customRingtoneObjectUrl
       };
       state.appearance.ringtoneId = 'custom';
+      if (window.RealUNative && typeof window.RealUNative.saveRingtone === 'function') {
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Could not read the selected audio file.'));
+            reader.readAsDataURL(file);
+          });
+          const saved = await window.RealUNative.saveRingtone(file.name, dataUrl);
+          state.appearance.customRingtone.nativeUri = saved.uri;
+        } catch (error) {
+          showToast(`Selected ringtone may not persist after restart: ${error?.message || 'native save failed.'}`, 'amber');
+        }
+      }
       saveState();
       previewRingtone('custom');
       openRingtonesModal();
@@ -1209,7 +1033,7 @@
               </button>
               <div>
                 <h3 class="text-base font-bold text-white">Ringtones</h3>
-                <p class="text-xs text-slate-400">30s native ringtone selection</p>
+                <p class="text-xs text-slate-400">Native alarm sound plays up to 2 minutes</p>
               </div>
             </div>
             <button onclick="stopCustomAudioPreview(); closeModal()" class="w-8 h-8 rounded-full bg-pulse-card text-slate-300 flex items-center justify-center">✕</button>
@@ -1319,8 +1143,13 @@
       try {
         if (window.RealUNative && typeof window.RealUNative.requestNotificationPermission === 'function') {
           const result = await window.RealUNative.requestNotificationPermission();
-          showToast(result?.granted ? 'Android notifications enabled' : 'Allow notifications in Android to receive reminder alerts', result?.granted ? 'emerald' : 'amber');
-          openNotificationsModal();
+          const permissions = await window.RealUNative.checkAlarmPermissions();
+          if (!permissions.notificationsGranted) {
+            openAlarmPermissionModal(permissions);
+          } else {
+            showToast(result?.granted ? 'Android notifications enabled' : 'Android notifications are enabled in system settings', 'emerald');
+            openNotificationsModal();
+          }
           return;
         }
         if (typeof Notification === 'undefined') {
@@ -3520,7 +3349,7 @@
         <div class="w-full sm:w-[412px] bg-pulse-surface border-t sm:border border-pulse-border rounded-t-3xl p-5 space-y-4 animate-sheet">
           <div>
             <h3 class="text-base font-bold text-white">Android reminder permissions needed</h3>
-            <p class="text-xs text-slate-400 mt-1">${escapeHTML(lines.join(' '))}</p>
+            <p class="text-xs text-slate-400 mt-1">${escapeHTML(lines.join(' '))}${missingExact ? ' Android battery saver or manufacturer restrictions may still delay reminders; allow RealYou to run without battery restrictions for best reliability.' : ''}</p>
           </div>
           <div class="space-y-2">
             ${missingNotifications ? '<button type="button" onclick="openAlarmPermissionSettings(\'notifications\')" class="w-full py-2.5 rounded-xl bg-pulse-card border border-pulse-border text-xs font-bold text-white">Open Notification Settings</button>' : ''}
@@ -3537,7 +3366,8 @@
 
     async function openAlarmPermissionSettings(permission) {
       try {
-        await window.RealUNative.openAlarmPermissionSettings(permission);
+        const result = await window.RealUNative.openAlarmPermissionSettings(permission);
+        if (result?.openedSettings === false) showToast('This Android version does not have a separate exact-alarm settings screen.', 'amber');
       } catch (error) {
         showToast(`Could not open Android settings: ${error?.message || 'try Settings manually.'}`, 'rose');
       }
@@ -3552,14 +3382,21 @@
 
       const activeAlarms = state.questionnaires.filter(q => !q.paused && q.reminder.enabled).length;
       const payload = JSON.stringify({
-        ringDurationSeconds: 30,
+        ringDurationSeconds: 120,
         allowInexactFallback,
         ringtoneId: state.appearance?.ringtoneId || 'gentle_marimba',
         customRingtone: state.appearance?.customRingtone || null,
         questionnaires: state.questionnaires
       });
       try {
-        const permissions = await bridge.checkAlarmPermissions();
+        let permissions = await bridge.checkAlarmPermissions();
+        if (!permissions.notificationsGranted && typeof bridge.requestNotificationPermission === 'function') {
+          try { await bridge.requestNotificationPermission(); }
+          catch (permissionError) {
+            showToast(`Android notification permission request failed: ${permissionError?.message || 'check app settings.'}`, 'rose');
+          }
+          permissions = await bridge.checkAlarmPermissions();
+        }
         if (!permissions.notificationsGranted || (!permissions.exactAlarmGranted && !allowInexactFallback)) {
           openAlarmPermissionModal(permissions, allowInexactFallback);
           return;
@@ -4990,6 +4827,27 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
+      if (window.RealUNative && typeof window.RealUNative.checkAlarmPermissions === 'function') {
+        setTimeout(async () => {
+          try {
+            let permissions = await window.RealUNative.checkAlarmPermissions();
+            const launchRequestKey = 'realyou_notification_permission_prompted_v1';
+            if (!permissions.notificationsGranted && localStorage.getItem(launchRequestKey) !== '1'
+              && typeof window.RealUNative.requestNotificationPermission === 'function') {
+              localStorage.setItem(launchRequestKey, '1');
+              try { await window.RealUNative.requestNotificationPermission(); }
+              catch (error) { showToast(`Android notification permission request failed: ${error?.message || 'check app settings.'}`, 'rose'); }
+              permissions = await window.RealUNative.checkAlarmPermissions();
+            }
+            const hasEnabledReminder = state.questionnaires.some(q => !q.paused && q.reminder?.enabled);
+            if (!permissions.notificationsGranted || (hasEnabledReminder && !permissions.exactAlarmGranted)) {
+              openAlarmPermissionModal(permissions);
+            }
+          } catch (error) {
+            showToast(`Could not check Android alarm permissions: ${error?.message || 'try Settings.'}`, 'rose');
+          }
+        }, 650);
+      }
     });
   </script>
 </body>

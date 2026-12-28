@@ -27,14 +27,30 @@ final class AlarmScheduler {
         return "questionnaire:" + id;
     }
 
-    static int requestCode(String id) {
-        return id.hashCode() & 0x7fffffff;
+    static int requestCode(Context context, String id) {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String key = "notification_id:" + id;
+        if (prefs.contains(key)) return prefs.getInt(key, id.hashCode() & 0x7fffffff);
+        Set<Integer> used = new HashSet<>();
+        for (String existing : prefs.getAll().keySet()) {
+            if (existing.startsWith("notification_id:")) used.add(prefs.getInt(existing, -1));
+        }
+        int candidate = (id.hashCode() & 0x3fffffff) + 1;
+        while (used.contains(candidate)) candidate = candidate == Integer.MAX_VALUE ? 1 : candidate + 1;
+        prefs.edit().putInt(key, candidate).apply();
+        return candidate;
+    }
+
+    static Intent alarmIntent(Context context, String id) {
+        Intent intent = new Intent(context, AlarmReceiver.class);
+        intent.setData(android.net.Uri.parse("realyou://questionnaire/" + android.net.Uri.encode(id)));
+        return intent;
     }
 
     static void cancel(Context context, String id) {
-        Intent intent = new Intent(context, AlarmReceiver.class);
+        Intent intent = alarmIntent(context, id);
         PendingIntent pending = PendingIntent.getBroadcast(
-            context, requestCode(id), intent,
+            context, requestCode(context, id), intent,
             PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
         );
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
@@ -42,6 +58,14 @@ final class AlarmScheduler {
             alarms.cancel(pending);
             pending.cancel();
         }
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long snoozeAt = prefs.getLong("snooze:" + id, 0L);
+        if (snoozeAt > 0) {
+            PendingIntent snooze = PendingIntent.getBroadcast(context, requestCode(context, id),
+                snoozeIntent(context, id, snoozeAt), PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+            if (snooze != null && alarms != null) { alarms.cancel(snooze); snooze.cancel(); }
+        }
+        prefs.edit().remove("snooze:" + id).apply();
     }
 
     static int scheduleQuestionnaire(Context context, JSONObject questionnaire, long afterMillis, boolean allowInexactFallback) {
@@ -60,11 +84,12 @@ final class AlarmScheduler {
         Intent intent = new Intent(context, AlarmReceiver.class);
         intent.putExtra("questionnaireId", id);
         intent.putExtra("questionnaireTitle", questionnaire.optString("title", "RealYou reminder"));
-        intent.putExtra("ringDurationSeconds", 30);
+        intent.putExtra("scheduledTimestamp", triggerAt);
+        intent.putExtra("ringDurationSeconds", 120);
         intent.putExtra("ringtoneId", questionnaire.optString("nativeRingtoneId", "gentle_marimba"));
         intent.putExtra("ringtoneUri", questionnaire.optString("nativeRingtoneUri", ""));
         PendingIntent pending = PendingIntent.getBroadcast(
-            context, requestCode(id), intent,
+            context, requestCode(context, id), intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         boolean canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms();
@@ -79,6 +104,38 @@ final class AlarmScheduler {
             alarms.set(AlarmManager.RTC_WAKEUP, triggerAt, pending);
         }
         return SCHEDULE_FALLBACK;
+    }
+
+    static void scheduleSnooze(Context context, String id, String title, String ringtoneId, String ringtoneUri) {
+        long triggerAt = System.currentTimeMillis() + 5 * 60_000L;
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms == null) return;
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        long oldAt = prefs.getLong("snooze:" + id, 0L);
+        if (oldAt > 0) {
+            PendingIntent old = PendingIntent.getBroadcast(context, requestCode(context, id), snoozeIntent(context, id, oldAt),
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+            if (old != null) { alarms.cancel(old); old.cancel(); }
+        }
+        prefs.edit().putLong("snooze:" + id, triggerAt).apply();
+        Intent intent = snoozeIntent(context, id, triggerAt);
+        intent.putExtra("questionnaireId", id);
+        intent.putExtra("questionnaireTitle", title);
+        intent.putExtra("ringtoneId", ringtoneId);
+        intent.putExtra("ringtoneUri", ringtoneUri);
+        intent.putExtra("scheduledTimestamp", triggerAt);
+        intent.putExtra("isSnooze", true);
+        PendingIntent pending = PendingIntent.getBroadcast(context, requestCode(context, id), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms())
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending);
+    }
+
+    private static Intent snoozeIntent(Context context, String id, long timestamp) {
+        Intent intent = alarmIntent(context, id).setAction("com.sourabhatri.realyou.SNOOZE_FIRE");
+        intent.setData(android.net.Uri.parse("realyou://snooze/" + android.net.Uri.encode(id) + "/" + timestamp));
+        return intent;
     }
 
     static long nextTrigger(JSONObject reminder, long afterMillis) {

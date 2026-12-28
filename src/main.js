@@ -13,6 +13,7 @@ if (Capacitor.isNativePlatform() && !window.RealUNative) {
     requestNotificationPermission: () => nativePlugin.requestNotificationPermission(),
     previewRingtone: (uri) => nativePlugin.previewRingtone({ uri }),
     stopRingtonePreview: () => nativePlugin.stopRingtonePreview(),
+    saveRingtone: (name, base64) => nativePlugin.saveRingtone({ name, base64 }),
     saveDownload: (filename, mimeType, content) => nativePlugin.saveDownload({ filename, mimeType, content })
   };
 }
